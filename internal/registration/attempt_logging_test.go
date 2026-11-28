@@ -74,3 +74,80 @@ func TestRegistrationEvidenceRedactsSecretsInErrorAndOutput(t *testing.T) {
 	require.NotContains(t, status.Events[0].Detail+status.Events[0].Output, secret)
 	require.Contains(t, status.Events[0].Output, "<REDACTED>")
 }
+
+func TestRegistrationStageEvidenceDestinations(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		stage  string
+		err    error
+		events int
+	}{
+		{name: "successful probe", stage: "remote_probe", events: 0},
+		{name: "failed probe", stage: "remote_probe", err: errors.New("SSH unavailable"), events: 1},
+		{name: "successful verification", stage: "entry_verification", events: 1},
+		{name: "failed verification", stage: "entry_verification", err: errors.New("entry absent"), events: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			fixture := newRegistrationFixture(t, `[]`)
+			var logs strings.Builder
+			fixture.service.logger = slog.New(slog.NewJSONHandler(&logs, nil))
+			fixture.service.logRegistration(context.Background(), registrationLog{
+				Stage: tt.stage, Scope: "scope", Sandbox: sbx.Sandbox{ID: "one", Name: "demo"},
+				Attempt: 1, Started: time.Now(), Timeout: time.Second, Err: tt.err, Output: "command evidence",
+			})
+			require.Contains(t, logs.String(), `"stage":"`+tt.stage+`"`)
+			require.Contains(t, logs.String(), `"output":"command evidence"`)
+			status, err := store.ReadStatusStore()
+			require.NoError(t, err)
+			require.Len(t, status.Events, tt.events)
+			if tt.events > 0 {
+				require.Equal(t, store.CodeRegistration, status.Events[0].Code)
+				require.Equal(t, tt.err == nil, status.Events[0].Resolved)
+				require.Contains(t, status.Events[0].Output, "command evidence")
+			}
+		})
+	}
+}
+
+func TestRemoteProbeEvidenceAfterResponseValidation(t *testing.T) {
+	for _, tt := range []struct {
+		name, output string
+		err          error
+		events       int
+	}{
+		{name: "valid response", output: remoteHerdrOnPath + "\nherdr 0.9.3\n"},
+		{name: "failed SSH", output: "SSH diagnostic", err: errors.New("SSH unavailable"), events: 1},
+		{name: "unrecognized response", output: "unexpected probe response", events: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			fixture := newRegistrationFixture(t, `[]`)
+			calls := 0
+			fixture.runner.Execute = func(_ context.Context, command process.Command) (string, error) {
+				calls++
+				require.Equal(t, "ssh", command.Name)
+				return tt.output, tt.err
+			}
+			fixture.rebuildClients()
+			var logs strings.Builder
+			fixture.service.logger = slog.New(slog.NewJSONHandler(&logs, nil))
+			ctx := context.WithValue(context.Background(), registrationIdentityKey{}, registrationIdentity{Scope: "scope", Sandbox: sbx.Sandbox{ID: "one", Name: "demo"}})
+			_, err := fixture.service.remoteHerdrStatus(ctx, "demo.sbx")
+			require.Equal(t, 1, calls)
+			require.Equal(t, 1, strings.Count(logs.String(), `"stage":"remote_probe"`))
+			if tt.events == 0 {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+			}
+			status, readErr := store.ReadStatusStore()
+			require.NoError(t, readErr)
+			require.Len(t, status.Events, tt.events)
+			if tt.events == 0 {
+				return
+			}
+			require.False(t, status.Events[0].Resolved)
+			require.Contains(t, status.Events[0].Detail, "remote_probe failed")
+			require.Contains(t, status.Events[0].Output, tt.output)
+		})
+	}
+}
