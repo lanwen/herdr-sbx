@@ -6,8 +6,12 @@ The [TUI specification](tui-spec.md) owns interface behavior; the reference owns
 New commits must follow the [commit message rules](reference.md#commit-messages).
 Enable the local `commit-msg` hook for early feedback; pull requests check every introduced commit in CI.
 
+The main agent owns behavior, interfaces, scope, acceptance criteria, significant decisions, and final acceptance.
+The implementer owns execution details within the agreed design, implementation, focused verification, and the independent review and correction cycle.
+
 ## Assign an outcome
 
+Settle the [behavior and design](#resolve-behavior-before-implementation) before assigning implementation.
 Select a role from the [shared role definitions](../.agents/roles/README.md).
 Role instructions live in Markdown; `.codex/agents/` retains Codex-specific model settings and points to those files.
 For Claude or another runner, give the delegated agent the role file and the concrete assignment below.
@@ -18,18 +22,24 @@ Give each focused agent a compact assignment with these fields:
 | Field | Required content |
 | --- | --- |
 | Outcome | The observable result or concrete question to resolve. |
+| Design | Agreed behavior, interfaces, and significant decisions, preferably linked to their authoritative specification. |
 | Reference | Authoritative feature section or transition rows, plus relevant code entry points. |
 | Ownership | Exact files or module to edit; identify concurrent editors. Review tasks are read-only. |
 | Acceptance | Cases that must work, including relevant failures and lifecycle sequences. |
 | Evidence | Focused tests, contract sources, rendered frames, or other observations needed to demonstrate completion. |
+| Constraints and review | Scope limits, required independent review, and relevant environment restrictions. |
 
+Default to `fork_turns="none"` with the compact assignment and relevant evidence; use full history only when the task needs it and explain why.
 Assign each file to one editor at a time.
 Parallelize independent reads, then pass resolved findings to the implementer before dependent edits.
 Reuse an agent while its context remains relevant; give a fresh reviewer a focused brief and the change to review.
-An implementer returns changed files, observed test results, unresolved findings, and the next required action.
+Prefer completion notifications and meaningful milestone or blocker updates over routine status polling.
+Continue to meet higher-priority requirements for user-facing progress updates.
 
 ## Resolve behavior before implementation
 
+When design needs separate investigation, the main agent assigns a planning agent and settles its recommendation before assigning implementation.
+Use an existing relevant specialist: the Herdr expert resolves external contracts, and the TUI designer resolves interface design.
 For changes crossing Herdr or sandbox boundaries, the Herdr expert first resolves the required external operations and their outcomes.
 Distinguish documented guarantees, observed behavior in an installed version, and unresolved assumptions.
 The main agent records the agreed behavior in the owning feature specification using this table shape:
@@ -52,15 +62,18 @@ The main agent resolves contradictions between requirements, code, and documents
 Domain review checks external effects and lifecycle outcomes against the agreed contract.
 UI review checks changed interactions and complete rendered frames against the feature specification.
 Standards review checks the actual change and affected callers against the coding standards and existing module boundaries.
-Assign read-only review explicitly, including when an implementer role performs it.
+The implementer obtains independent read-only review from an agent who did not implement the change.
+That reviewer may use the Go implementer role with an explicitly read-only assignment.
 Reviewers return concrete defects with triggers, evidence, and missing behavior tests; they also state when no defects were found and what remains unverified.
-The assigned editor makes corrections.
+The implementer and reviewer communicate directly, with the assigned editor correcting findings and rerunning affected checks until review and required verification pass.
+Escalate scope or design changes, disputed findings, and decisions requiring the user to the main agent.
+Resolve routine findings directly without a main-agent relay.
 
 Use the smallest review scope that covers the change.
 A visual correction usually needs implementation, rendered-output review, and one verification handoff; request domain review when external behavior changes.
-The main agent resolves findings and checks integration without repeating each specialist's investigation.
+The main agent resolves escalated decisions and checks integration without repeating each specialist's investigation.
 
-Give legwork stable changes and the required verification scope after edits finish.
+The implementer gives legwork stable changes and the required verification scope when additional verification is needed.
 For GitHub workflow changes, run `mise run action-pins-check`: remote action and reusable-workflow references must use full commit SHAs, with the release version retained in a comment.
 Legwork records the revision and working-tree changes being verified, runs the repository tasks through successful stages, and reports failures with their stage and relevant output.
 If the assigned source changes during verification, identify the affected results and rerun only the checks invalidated by those changes.
@@ -72,6 +85,8 @@ UI acceptance includes a successful build of `bin/herdr-sbx` after the final sou
 Report the executable path and whether the panel must be reopened to load it.
 Rebuilding does not replace a running panel or daemon; keep live reload, restart, and relink separate from isolated verification.
 Commit only the exact files assigned by the main agent after review and required checks pass.
+The implementer reports completion with changed files, observed test or verification results, the independent review result, and unresolved issues that need the main agent's judgment.
+Keep routine review, corrections, and verification within the assignment through verified completion.
 
 ## Visual artifacts
 
