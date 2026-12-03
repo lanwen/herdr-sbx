@@ -198,6 +198,11 @@ Registration records bounded structured evidence at remote probe, add, failed id
 Records identify the stage, stable sandbox ID, attempt, elapsed time, effective deadline and cancellation, acknowledged machine ID, command error, and sanitized combined output.
 The concise UI explanation is separate from this evidence.
 Detailed registration events retain the structured stage evidence in the bounded history inside `state.json.status`.
+
+| Starting state | Action | Immediate feedback | External effect | Settlement and failure |
+| --- | --- | --- | --- | --- |
+| Registration remote probe | Record the probe result | Routine success stays out of Events | Retain structured diagnostics in the owned log | Failed probes remain in Events; saved historical events and other registration stages stay unchanged |
+
 Inline panel actions do not write registration diagnostics to process stdout or stderr, including evidence-save failures.
 The dedicated worker binds registration diagnostics to its existing owned logger in `state.json.worker.log` and its `.1` and `.2` archives below.
 Each captured command output or error is limited to 16 KiB; terminal control sequences are removed, and Authorization header values and token, password, secret, or api_key assignments are redacted.

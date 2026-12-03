@@ -76,6 +76,9 @@ func (s *Service) logRegistration(ctx context.Context, entry registrationLog) {
 		attributes = append(attributes, slog.Int(logKeyExitCode, exit.ExitCode()))
 	}
 	s.logger.LogAttrs(ctx, slog.LevelInfo, "Registration operation", attributes...)
+	if entry.Stage == "remote_probe" && entry.Err == nil {
+		return
+	}
 	output = registrationEventEvidence(ctx, attributes, output)
 	if err := store.RecordEvent(store.EventRecord{Code: store.CodeRegistration, Scope: store.StatusKey(entry.Scope, entry.Sandbox.ID), Name: entry.Sandbox.Name, Detail: detail, Output: output, Resolved: entry.Err == nil, At: time.Now()}); err != nil {
 		s.logger.WarnContext(ctx, "Save registration evidence", slog.Any(logKeyError, err))

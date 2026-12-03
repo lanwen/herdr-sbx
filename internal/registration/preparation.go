@@ -88,7 +88,9 @@ func (s *Service) remoteHerdrStatus(ctx context.Context, target string) (remoteH
 	started := time.Now()
 	output, err := s.runSSH(ctx, 15*time.Second, target, command)
 	if identity, ok := ctx.Value(registrationIdentityKey{}).(registrationIdentity); ok {
-		s.logRegistration(ctx, registrationLog{Stage: "remote_probe", Scope: identity.Scope, Sandbox: identity.Sandbox, Attempt: 1, Started: started, Timeout: 15 * time.Second, Err: err, Output: output})
+		defer func() {
+			s.logRegistration(ctx, registrationLog{Stage: "remote_probe", Scope: identity.Scope, Sandbox: identity.Sandbox, Attempt: 1, Started: started, Timeout: 15 * time.Second, Err: err, Output: output})
+		}()
 	}
 	if err != nil {
 		return remoteHerdr{}, &remoteProbeError{err: err, output: output}
@@ -101,7 +103,8 @@ func (s *Service) remoteHerdrStatus(ctx context.Context, target string) (remoteH
 		return remoteHerdr{Conflict: true}, nil
 	}
 	if lines[0] != remoteHerdrOnPath && lines[0] != remoteHerdrFallback {
-		return remoteHerdr{}, fmt.Errorf("remote Herdr check returned an unrecognised response")
+		err = fmt.Errorf("remote Herdr check returned an unrecognised response")
+		return remoteHerdr{}, err
 	}
 	return remoteHerdr{Version: strings.Join(lines[1:], "\n"), OnPath: lines[0] == remoteHerdrOnPath}, nil
 }
